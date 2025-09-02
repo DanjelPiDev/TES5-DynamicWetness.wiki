@@ -93,4 +93,114 @@ extern "C" {
 
 > The mask variants pack low category bits and high-bit flags into one `unsigned`. The "Ex" version allows you to override gloss/spec bounds and multipliers.
 
-Examples are coming... xD
+### Drop-in helper
+
+Copy this minimal header into your project (or adapt your existing one). It looks up the DLL and provides ergonomic wrappers:
+
+```cpp
+#pragma once
+
+namespace DW {
+    // Categories (low 4 bits)
+    constexpr unsigned CAT_SKIN   = 1u << 0;
+    constexpr unsigned CAT_HAIR   = 1u << 1;
+    constexpr unsigned CAT_ARMOR  = 1u << 2;
+    constexpr unsigned CAT_WEAPON = 1u << 3;
+    // Flags (high bits)
+    constexpr unsigned FLAG_PT     = 1u << 16;
+    constexpr unsigned FLAG_NO_DRY = 1u << 17;
+    constexpr unsigned FLAG_ZERO   = 1u << 18;
+    // Env mask bits
+    constexpr unsigned ENV_WATER         = 1u << 0;
+    constexpr unsigned ENV_WET_WEATHER   = 1u << 1;
+    constexpr unsigned ENV_NEAR_HEAT     = 1u << 2;
+    constexpr unsigned ENV_UNDER_ROOF    = 1u << 3;
+    constexpr unsigned ENV_EXTERIOR_OPEN = 1u << 4;
+
+    using SetMask_t = void (*)(RE::Actor*, const char*, float, float, unsigned);
+    using Clear_t   = void (*)(RE::Actor*, const char*);
+    using GetEnv_t  = unsigned (*)(RE::Actor*);
+    using InWater_t = bool (*)(RE::Actor*);
+    using WetWx_t   = bool (*)(RE::Actor*);
+
+    inline SetMask_t  pSetMask = nullptr;
+    inline Clear_t    pClearMask = nullptr;  // SWE_ClearExternalWetnessMask (preferred)
+    inline Clear_t    pClearLegacy = nullptr; // SWE_ClearExternalWetness (fallback)
+    inline GetEnv_t   pGetEnv  = nullptr;
+    inline InWater_t  pInWater = nullptr;
+    inline WetWx_t    pWetWx   = nullptr;
+
+    inline void Init() {
+        static bool tried = false;
+        if (tried) return;
+        tried = true;
+        HMODULE h = GetModuleHandleA("DynamicWetness.dll");
+        if (!h) h = GetModuleHandleA("DynamicWetness");
+        if (!h) return;
+
+        pSetMask     = reinterpret_cast<SetMask_t>(GetProcAddress(h, "SWE_SetExternalWetnessMask"));
+        pClearMask   = reinterpret_cast<Clear_t>  (GetProcAddress(h, "SWE_ClearExternalWetnessMask"));
+        pClearLegacy = reinterpret_cast<Clear_t>  (GetProcAddress(h, "SWE_ClearExternalWetness"));
+        pGetEnv      = reinterpret_cast<GetEnv_t> (GetProcAddress(h, "SWE_GetEnvMask"));
+        pInWater     = reinterpret_cast<InWater_t>(GetProcAddress(h, "SWE_IsActorInWater"));
+        pWetWx       = reinterpret_cast<WetWx_t>  (GetProcAddress(h, "SWE_IsWetWeatherAround"));
+    }
+    inline bool Available() { Init(); return pSetMask && (pClearMask || pClearLegacy); }
+
+    inline bool WorldWet(RE::Actor* a) {
+        Init(); if (!a) return false;
+        if (pGetEnv) {
+            const unsigned m = pGetEnv(a);
+            return (m & ENV_WATER) || (m & ENV_WET_WEATHER);
+        }
+        return (pInWater && pInWater(a)) || (pWetWx && pWetWx(a));
+    }
+
+    // Example: "sweat" on skin only, block non-skin while active
+    inline void SetSweat(RE::Actor* a, float value01, float ttlSec) {
+        Init(); if (!pSetMask || !a) return;
+        value01 = std::clamp(value01, 0.0f, 1.0f);
+
+        if (WorldWet(a)) { // if actually wet (swimming/raining), remove sweat keys
+            if (pClearMask) { pClearMask(a, "my_mod_sweat"); pClearMask(a, "my_mod_sweat_block"); }
+            else if (pClearLegacy) { pClearLegacy(a, "my_mod_sweat"); pClearLegacy(a, "my_mod_sweat_block"); }
+            return;
+        }
+        // Additive skin "sweat", don't auto-dry, passthrough
+        const unsigned skinMask = CAT_SKIN | FLAG_PT | FLAG_NO_DRY;
+        pSetMask(a, "my_mod_sweat", value01, ttlSec, skinMask);
+
+        // Force non-skin to zero while TTL holds
+        const unsigned nonSkinZero = (CAT_HAIR | CAT_ARMOR | CAT_WEAPON) | FLAG_ZERO | FLAG_NO_DRY;
+        pSetMask(a, "my_mod_sweat_block", 0.0f, ttlSec, nonSkinZero);
+    }
+
+    inline void ClearSweat(RE::Actor* a) {
+        Init(); if (!a) return;
+        if (pClearMask) { pClearMask(a, "my_mod_sweat"); pClearMask(a, "my_mod_sweat_block"); }
+        else if (pClearLegacy) { pClearLegacy(a, "my_mod_sweat"); pClearLegacy(a, "my_mod_sweat_block"); }
+    }
+}
+```
+
+### A couple more C++ one-liners
+
+```cpp
+// Is the actor "actually wet" due to world (water OR rain/snow)?
+bool isWorldWet = DW::WorldWet(actor);
+
+// Under a roof? Near a heat source? (use exports if you prefer direct calls)
+auto IsUnderRoof      = (bool(*)(RE::Actor*))GetProcAddress(h, "SWE_IsUnderRoof");
+auto IsNearHeatSource = (bool(*)(RE::Actor*, float))GetProcAddress(h, "SWE_IsNearHeatSource");
+if (IsUnderRoof && IsNearHeatSource && IsUnderRoof(actor) && IsNearHeatSource(actor, 150.0f)) {
+    // optionally reduce your wetness application
+}
+```
+
+---
+
+# Papyrus API
+
+The plugin registers these natives for the `DynamicWetness` script (available after `kDataLoaded`).
+
+More Papyrus fun is coming soon (Because I love Papyrus)
