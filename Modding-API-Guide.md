@@ -100,7 +100,7 @@ Copy this minimal header into your project (or adapt your existing one). It look
 ```cpp
 #pragma once
 
-namespace DW {
+namespace SWE {
     // Categories (low 4 bits)
     constexpr unsigned CAT_SKIN   = 1u << 0;
     constexpr unsigned CAT_HAIR   = 1u << 1;
