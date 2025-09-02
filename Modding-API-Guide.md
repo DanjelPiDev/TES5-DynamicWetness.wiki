@@ -187,7 +187,7 @@ namespace SWE {
 
 ```cpp
 // Is the actor "actually wet" due to world (water OR rain/snow)?
-bool isWorldWet = DW::WorldWet(actor);
+bool isWorldWet = SWE::WorldWet(actor);
 
 // Under a roof? Near a heat source? (use exports if you prefer direct calls)
 auto IsUnderRoof      = (bool(*)(RE::Actor*))GetProcAddress(h, "SWE_IsUnderRoof");
