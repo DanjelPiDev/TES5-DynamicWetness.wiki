@@ -1,4 +1,4 @@
-# Dynamic Wetness (SkyrimWetEffect) — Modding API Guide
+# Dynamic Wetness (SkyrimWetEffect) - Modding API Guide
 
 This page shows how to drive **SkyrimWetEffect** (Dynamic Wetness) from **C++** and **Papyrus**: apply "wetness" to actors, control *which* parts get wet (skin / hair / armor / weapons), and query the environment (water, rain/snow, roof, heat, exterior). It includes a drop-in C++ helper and ready-to-paste Papyrus snippets.
 
