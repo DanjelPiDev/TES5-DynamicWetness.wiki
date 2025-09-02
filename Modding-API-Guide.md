@@ -86,6 +86,7 @@ extern "C" {
 
   __declspec(dllexport) unsigned SWE_GetEnvMask(RE::Actor*);
 
+  // ======== VERSION 1.4.0 FEATURES ========
   // Depending on version: both clear exports may exist, prefer the Mask variant when present
   __declspec(dllexport) void   SWE_ClearExternalWetnessMask(RE::Actor*, const char* key);
 
