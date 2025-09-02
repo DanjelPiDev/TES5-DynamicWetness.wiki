@@ -88,6 +88,15 @@ extern "C" {
 
   // Depending on version: both clear exports may exist, prefer the Mask variant when present
   __declspec(dllexport) void   SWE_ClearExternalWetnessMask(RE::Actor*, const char* key);
+
+  // Returns the final 0..1 wetness after mixing
+  __declspec(dllexport) float SWE_GetFinalWetness(RE::Actor* a);
+
+  // Returns your per-key input (what was set via SetExternalWetness*)
+  __declspec(dllexport) float SWE_GetExternalWetness(RE::Actor* a, const char* key);
+
+  // Returns the world-only baseline before external sources
+  __declspec(dllexport) float SWE_GetBaseWetness(RE::Actor* a);
 }
 ```
 
@@ -182,6 +191,8 @@ namespace SWE {
     }
 }
 ```
+
+### 
 
 ### A couple more C++ one-liners
 
