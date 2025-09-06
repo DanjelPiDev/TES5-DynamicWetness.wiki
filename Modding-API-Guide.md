@@ -106,108 +106,75 @@ extern "C" {
 ### Drop-in helper
 
 Copy this minimal header into your project (or adapt your existing one). It looks up the DLL and provides ergonomic wrappers:
+Just Drop this into your project and include it
+![Download header](https://img.shields.io/badge/DynamicWetness_PublicAPI.h-Download-blue?logo=github)
 
+Little example:
 ```cpp
 #pragma once
+#include "DynamicWetness_PublicAPI.h"
 
-namespace SWE {
-    // Categories (low 4 bits)
-    constexpr unsigned CAT_SKIN   = 1u << 0;
-    constexpr unsigned CAT_HAIR   = 1u << 1;
-    constexpr unsigned CAT_ARMOR  = 1u << 2;
-    constexpr unsigned CAT_WEAPON = 1u << 3;
-    // Flags (high bits)
-    constexpr unsigned FLAG_PT     = 1u << 16;
-    constexpr unsigned FLAG_NO_DRY = 1u << 17;
-    constexpr unsigned FLAG_ZERO   = 1u << 18;
-    // Env mask bits
-    constexpr unsigned ENV_WATER         = 1u << 0;
-    constexpr unsigned ENV_WET_WEATHER   = 1u << 1;
-    constexpr unsigned ENV_NEAR_HEAT     = 1u << 2;
-    constexpr unsigned ENV_UNDER_ROOF    = 1u << 3;
-    constexpr unsigned ENV_EXTERIOR_OPEN = 1u << 4;
+namespace SWE_Link {
+    using namespace SWE::API;  // pull in CAT_*, FLAG_*, GetEnvMask(), etc.
 
-    using SetMask_t = void (*)(RE::Actor*, const char*, float, float, unsigned);
-    using Clear_t   = void (*)(RE::Actor*, const char*);
-    using GetEnv_t  = unsigned (*)(RE::Actor*);
-    using InWater_t = bool (*)(RE::Actor*);
-    using WetWx_t   = bool (*)(RE::Actor*);
-
-    inline SetMask_t  pSetMask = nullptr;
-    inline Clear_t    pClearMask = nullptr;  // SWE_ClearExternalWetnessMask (preferred)
-    inline Clear_t    pClearLegacy = nullptr; // SWE_ClearExternalWetness (fallback)
-    inline GetEnv_t   pGetEnv  = nullptr;
-    inline InWater_t  pInWater = nullptr;
-    inline WetWx_t    pWetWx   = nullptr;
+    static constexpr const char* kSweatID = "speedctrl_sweat";
+    static constexpr const char* kSweatBlockID = "speedctrl_sweat_block";
 
     inline void Init() {
         static bool tried = false;
         if (tried) return;
         tried = true;
-        HMODULE h = GetModuleHandleA("DynamicWetness.dll");
-        if (!h) h = GetModuleHandleA("DynamicWetness");
-        if (!h) return;
 
-        pSetMask     = reinterpret_cast<SetMask_t>(GetProcAddress(h, "SWE_SetExternalWetnessMask"));
-        pClearMask   = reinterpret_cast<Clear_t>  (GetProcAddress(h, "SWE_ClearExternalWetnessMask"));
-        pClearLegacy = reinterpret_cast<Clear_t>  (GetProcAddress(h, "SWE_ClearExternalWetness"));
-        pGetEnv      = reinterpret_cast<GetEnv_t> (GetProcAddress(h, "SWE_GetEnvMask"));
-        pInWater     = reinterpret_cast<InWater_t>(GetProcAddress(h, "SWE_IsActorInWater"));
-        pWetWx       = reinterpret_cast<WetWx_t>  (GetProcAddress(h, "SWE_IsWetWeatherAround"));
-    }
-    inline bool Available() { Init(); return pSetMask && (pClearMask || pClearLegacy); }
-
-    inline bool WorldWet(RE::Actor* a) {
-        Init(); if (!a) return false;
-        if (pGetEnv) {
-            const unsigned m = pGetEnv(a);
-            return (m & ENV_WATER) || (m & ENV_WET_WEATHER);
+        if (!SWE::API::Init()) {
+            spdlog::info("[SWE_Link] DynamicWetness not found");
+            spdlog::info("[SWE_Link] Download from https://www.nexusmods.com/skyrimspecialedition/mods/158207");
+        } else {
+            spdlog::info("[SWE_Link] DynamicWetness API initialized");
         }
-        return (pInWater && pInWater(a)) || (pWetWx && pWetWx(a));
     }
 
-    // Example: "sweat" on skin only, block non-skin while active
-    inline void SetSweat(RE::Actor* a, float value01, float ttlSec) {
-        Init(); if (!pSetMask || !a) return;
-        value01 = std::clamp(value01, 0.0f, 1.0f);
+    inline bool IsAvailable() {
+        Init();
+        return SWE::API::IsAvailable();
+    }
 
-        if (WorldWet(a)) { // if actually wet (swimming/raining), remove sweat keys
-            if (pClearMask) { pClearMask(a, "my_mod_sweat"); pClearMask(a, "my_mod_sweat_block"); }
-            else if (pClearLegacy) { pClearLegacy(a, "my_mod_sweat"); pClearLegacy(a, "my_mod_sweat_block"); }
+    inline bool IsWorldWet(RE::Actor* a) {
+        Init();
+        if (!a || !IsAvailable()) return false;
+
+        // Prefer compact env mask + decode helper for consistent logic
+        const unsigned m = SWE::API::GetEnvMask(a);
+        const auto env = SWE::API::DecodeEnv(m);
+        const bool exposedWetWx = env.wetWeather && env.exteriorOpen && !env.underRoof;
+        return env.inWater || exposedWetWx;
+    }
+
+    inline void SetSweat(RE::Actor* a, float v, float ttlSec, bool envIsWet) {
+        Init();
+        if (!a || !IsAvailable()) return;
+
+        v = std::clamp(v, 0.0f, 1.0f);
+
+        // If world is wet, let DynamicWetness handle visuals; remove our overlay
+        if (envIsWet) {
+            SWE::API::ClearExternalWetness(a, kSweatID);
             return;
         }
-        // Additive skin "sweat", don't auto-dry, passthrough
-        const unsigned skinMask = CAT_SKIN | FLAG_PT | FLAG_NO_DRY;
-        pSetMask(a, "my_mod_sweat", value01, ttlSec, skinMask);
 
-        // Force non-skin to zero while TTL holds
-        const unsigned nonSkinZero = (CAT_HAIR | CAT_ARMOR | CAT_WEAPON) | FLAG_ZERO | FLAG_NO_DRY;
-        pSetMask(a, "my_mod_sweat_block", 0.0f, ttlSec, nonSkinZero);
+        // Skin only, additive after SWE’s own wetness, no extra flags (same behavior as before)
+        const unsigned mask = SWE::API::CAT_SKIN_FACE | SWE::API::FLAG_PASSTHROUGH;
+        SWE::API::SetExternalWetnessMask(a, kSweatID, v, ttlSec, mask);
     }
 
     inline void ClearSweat(RE::Actor* a) {
-        Init(); if (!a) return;
-        if (pClearMask) { pClearMask(a, "my_mod_sweat"); pClearMask(a, "my_mod_sweat_block"); }
-        else if (pClearLegacy) { pClearLegacy(a, "my_mod_sweat"); pClearLegacy(a, "my_mod_sweat_block"); }
+        Init();
+        if (!a || !IsAvailable()) return;
+        SWE::API::ClearExternalWetness(a, kSweatID);
     }
 }
 ```
 
 ### 
-
-### A couple more C++ one-liners
-
-```cpp
-// Is the actor "actually wet" due to world (water OR rain/snow)?
-bool isWorldWet = SWE::WorldWet(actor);
-
-// Under a roof? Near a heat source? (use exports if you prefer direct calls)
-auto IsUnderRoof      = (bool(*)(RE::Actor*))GetProcAddress(h, "SWE_IsUnderRoof");
-auto IsNearHeatSource = (bool(*)(RE::Actor*, float))GetProcAddress(h, "SWE_IsNearHeatSource");
-if (IsUnderRoof && IsNearHeatSource && IsUnderRoof(actor) && IsNearHeatSource(actor, 150.0f)) {
-    // optionally reduce your wetness application
-}
-```
 
 ---
 
