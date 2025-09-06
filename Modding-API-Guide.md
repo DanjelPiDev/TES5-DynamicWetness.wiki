@@ -186,4 +186,8 @@ namespace SWE_Link {
 
 The plugin registers these natives for the `DynamicWetness` script (available after `kDataLoaded`).
 
-More Papyrus fun is coming soon (Because I love Papyrus)
+Just Drop this into your project and include it
+<a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/DynamicWetness_publicAPI.psc">
+  <img alt="Download DynamicWetness_PublicAPI.h" 
+       src="https://img.shields.io/badge/DynamicWetness_PublicAPI.h-Download-blue?logo=github">
+</a>
