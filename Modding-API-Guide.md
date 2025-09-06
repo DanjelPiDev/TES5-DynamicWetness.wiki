@@ -107,7 +107,7 @@ extern "C" {
 
 Copy this minimal header into your project (or adapt your existing one). It looks up the DLL and provides ergonomic wrappers:
 Just Drop this into your project and include it
-<a href="https://raw.githubusercontent.com/DanjelPiDev/TES5-DynamicWetness/main/include/interfaces/DynamicWetness_PublicAPI.h?raw=1">
+<a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/DynamicWetness_PublicAPI.h">
   <img alt="Download DynamicWetness_PublicAPI.h" 
        src="https://img.shields.io/badge/DynamicWetness_PublicAPI.h-Download-blue?logo=github">
 </a>
