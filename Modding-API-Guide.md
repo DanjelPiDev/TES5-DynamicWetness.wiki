@@ -188,6 +188,6 @@ The plugin registers these natives for the `DynamicWetness` script (available af
 
 Just Drop this into your project and include it
 <a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/DynamicWetness_publicAPI.psc">
-  <img alt="Download DynamicWetness_PublicAPI.h" 
-       src="https://img.shields.io/badge/DynamicWetness_PublicAPI.h-Download-blue?logo=github">
+  <img alt="Download DynamicWetness_PublicAPI.psc" 
+       src="https://img.shields.io/badge/DynamicWetness_PublicAPI.psc-Download-blue?logo=github">
 </a>
