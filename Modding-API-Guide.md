@@ -187,7 +187,12 @@ namespace SWE_Link {
 The plugin registers these natives for the `DynamicWetness` script (available after `kDataLoaded`).
 
 Just Drop this into your project and include it
-<a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/DynamicWetness_publicAPI.psc">
-  <img alt="Download DynamicWetness_PublicAPI.psc" 
-       src="https://img.shields.io/badge/DynamicWetness_PublicAPI.psc-Download-blue?logo=github">
+
+<a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/SWE.psc">
+  <img alt="Download SWE.psc" 
+       src="https://img.shields.io/badge/SWE.psc-Download-blue?logo=github">
+</a>
+<a href="https://github.com/DanjelPiDev/TES5-DynamicWetness/blob/main/include/interfaces/SWE.pex">
+  <img alt="Download SWE.pex" 
+       src="https://img.shields.io/badge/SWE.pex-Download-blue?logo=github">
 </a>
